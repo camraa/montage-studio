@@ -3,14 +3,15 @@
 Montage automatique des recs Fortnite : Cup, Ranked Reload, Ranked Battle Royale,
 Arène Box Fight (rang + manches) et Créatif 1v1 (score lu en haut de l'écran).
 
+**Télécharger l'app : [MontageStudio_Setup.exe](https://github.com/camraa/montage-studio/releases/tag/installateur)** (Windows 10/11 64 bits)
+
 ## Les fichiers à double-cliquer
 | Fichier | Quand | Durée |
 |---|---|---|
 | **STUDIO.bat** | Tester une modif : **Pull origin** puis double-clic. L'app s'ouvre directement depuis le code. | quelques s |
 | *(rien)* | **Mises à jour automatiques** : chaque envoi de code publie une mise à jour toute seule (voir plus bas). | ~1 min |
 | **PUBLIER_MAJ.bat** | Secours : publier à la main depuis ton PC (version et notes automatiques). | ~30 s |
-| **BUILD_EXE.bat** | Seulement quand une nouvelle bibliothèque arrive (je te le dis). `BUILD_EXE.bat clean` = build complet. | 1er build long, ensuite plus court |
-| **PUBLIER_INSTALLATEUR.bat** | Après un BUILD_EXE : fabrique l'installateur et le met en ligne (lien copié) : https://github.com/camraa/montage-studio/releases/tag/installateur | quelques min |
+| *(rien)* | **Installateur** (`MontageStudio_Setup.exe`) : fabriqué par GitHub. Pour le refaire (nouvelle bibliothèque) : onglet Actions > « Publier l'installateur » > Run workflow. | ~1 h |
 
 Une mise à jour peut ajouter de nouveaux fichiers de code : pas besoin de réinstaller l'app pour ça.
 
@@ -19,7 +20,6 @@ Le dépôt est public : chaque envoi de code publie une mise à jour dans ses **
 aucun jeton à régler). Les apps la récupèrent au lancement et toutes les 20 min.
 Pour envoyer du code sans publier : mettre le mot-clé no-maj entre crochets dans le message du commit.
 Lien de téléchargement pour les clients : https://github.com/camraa/montage-studio/releases/tag/installateur
-L'installateur est fabriqué par GitHub (workflow « Publier l'installateur », onglet Actions > Run workflow) : plus besoin de BUILD_EXE.bat + PUBLIER_INSTALLATEUR.bat sur ton PC.
 
 ## Mises à jour signées (recommandé)
 Sans signature, quelqu'un qui prendrait le contrôle de ton compte GitHub pourrait envoyer son propre code
@@ -30,7 +30,7 @@ privée**, qui reste sur ton PC.
    `%APPDATA%\MontageStudio-publication\cle_privee_maj.txt` : **fais-en une copie de secours** (clé USB,
    gestionnaire de mots de passe). Sans elle, plus aucune mise à jour possible pour les apps installées.
 2. Envoie `update_key.py` sur GitHub (il contient la clé publique, rien de secret).
-3. `BUILD_EXE.bat` puis `PUBLIER_INSTALLATEUR.bat` : les apps installées avec ce nouvel installateur
+3. Onglet Actions > « Publier l'installateur » > Run workflow : les apps installées avec ce nouvel installateur
    refusent toute mise à jour non signée. Les anciennes installations continuent comme avant jusqu'à leur réinstallation.
 4. Ensuite, publie avec `PUBLIER_MAJ.bat` (GitHub ne publie plus tout seul : il n'a pas ta clé, c'est le but).
 
@@ -38,7 +38,7 @@ Dans tous les cas, les tests (`tests/`) doivent passer avant une publication, su
 
 ## Sur un nouveau PC
 GitHub Desktop → Clone → `camraa/montage-studio`, puis **STUDIO.bat** (installe ce qu'il faut au 1er lancement).
-**BUILD_EXE.bat** seulement si tu veux l'exe sur ce PC.
+Pour installer l'app (exe) : télécharge `MontageStudio_Setup.exe` depuis https://github.com/camraa/montage-studio/releases/tag/installateur
 
 ## Ce que fait le montage
 - Coupe le salon, le matchmaking, le début du bus, les creux de plus de 5 min sans kill ni palier de top, et le spectate de fin.

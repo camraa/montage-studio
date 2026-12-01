@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-# Build de Montage Studio (PyInstaller) - lancé par BUILD_EXE.bat
+# Build de Montage Studio (PyInstaller) - lancé par GitHub (workflow « Publier l'installateur »)
 #   -> dist/MontageStudio/MontageStudio.exe        (l'application, fenêtre)
 #   -> dist/MontageStudio/MontageStudioWorker.exe  (tâches de fond : scan, rendu)
 import os

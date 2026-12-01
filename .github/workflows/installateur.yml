@@ -1,7 +1,7 @@
 # Fabrique l'installateur Windows de Montage Studio (MontageStudio_Setup.exe) sur GitHub
 # et le met en ligne dans la release fixe « installateur » :
 #   https://github.com/camraa/montage-studio/releases/tag/installateur
-# Fait la même chose que BUILD_EXE.bat puis PUBLIER_INSTALLATEUR.bat, sans rien sur ton PC.
+# Rien à compiler sur ton PC : tout se fait ici.
 # Se lance tout seul quand le build change (spec, installateur, ce fichier), ou à la main :
 # onglet Actions > « Publier l'installateur » > Run workflow.
 # Les apps déjà installées n'en ont pas besoin : elles se mettent à jour toutes seules.
@@ -61,7 +61,7 @@ jobs:
       - name: Dépôt des mises à jour et version
         run: |
           $py = ".venv\Scripts\python.exe"
-          & $py -c "from updater import normalize_repo as n;r=n(open('update_repo.txt',encoding='utf-8').read());open('update_cfg.py','w',encoding='utf-8').write(f'REPO = \"{r}\"\n');print('depot :',r)"
+          & $py -c "from updater import normalize_repo as n;r=n(open('update_repo.txt',encoding='utf-8').read());open('update_cfg.py','w',encoding='utf-8').write('REPO = %r\n' % r);print('depot :',r)"
           & $py publish.py --version-build
           $v = (Select-String -Path _version.py -Pattern '\d+\.\d+\.\d+').Matches[0].Value
           "APP_VERSION=$v" >> $env:GITHUB_ENV
