@@ -2,8 +2,9 @@
 
 - Au démarrage, `activate()` charge le code de la mise à jour installée (si elle est saine) AVANT le code
   livré dans l'exe : un « finder » placé en tête de sys.meta_path sert nos modules depuis code.zip.
-- En arrière-plan, `check_async()` lit latest.json sur GitHub Releases, télécharge le paquet (quelques Mo),
-  vérifie qu'il vient de ton dépôt + son empreinte SHA-256, puis le décompresse.
+- En arrière-plan, `check_async()` lit latest.json sur GitHub Releases, vérifie sa signature (si une clé
+  publique est configurée dans update_key.py), télécharge le paquet (quelques Mo), vérifie qu'il vient de
+  ton dépôt + son empreinte SHA-256, puis le décompresse.
   Il sera actif au prochain lancement (bouton « Redémarrer » dans l'app).
 - Si une nouvelle version plante 2 fois de suite avant d'afficher l'interface -> retour à la précédente.
 """
@@ -20,6 +21,8 @@ import urllib.request
 import zipfile
 import zipimport
 from pathlib import Path
+
+import signature
 
 BASE_VERSION = "1.1.0"          # version du lanceur (l'exe installé). 1.1.0 : charge les nouveaux modules des MAJ
 APP_MODULES = {"common", "scan", "edit", "render", "run", "job", "thumbs", "studio", "banners", "shorts", "transcribe", "youtube", "voice", "progress", "bleep", "live", "shell", "_version"}
@@ -150,6 +153,22 @@ def mark_ok():
 
 
 # ------------------------------------------------------------------ vérification / téléchargement
+def public_key():
+    try:
+        from update_key import PUBLIC_KEY
+        return (PUBLIC_KEY or "").strip()
+    except ImportError:
+        return ""
+
+
+def check_signature(m):
+    """Mode signé (clé publique dans l'exe) : latest.json doit être signé par la clé privée de l'éditeur.
+    Sans ça, quelqu'un qui prendrait le contrôle du dépôt GitHub pourrait pousser du code chez tous les clients."""
+    key = public_key()
+    if key and not signature.manifest_ok(m, key):
+        raise ValueError("mise à jour refusée : signature absente ou invalide")
+
+
 def verify_manifest(m, blob):
     """Le paquet doit venir de ton dépôt GitHub et avoir exactement l'empreinte annoncée."""
     url = m.get("url", "")
@@ -181,6 +200,7 @@ def check(download=True):
     try:
         with _get(url, 10) as r:
             m = json.loads(r.read().decode("utf-8"))
+        check_signature(m)
         st = _read_state()
         ver = m["version"]
         if vtuple(ver) <= vtuple(current_version()) or ver in st.get("bad", []):

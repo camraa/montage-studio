@@ -43,9 +43,26 @@ def save_state(st):
 
 
 def allowed(p):
-    p = Path(p).resolve()
-    roots = library_dirs() + [ASSET_DIR, DATA_DIR]
-    return any(str(p).lower().startswith(str(r.resolve()).lower()) for r in roots)
+    """Vrai si p est DANS un dossier autorisé (bibliothèque, ressources, données).
+    Comparaison par dossiers entiers : « Vidéos2 » n'est pas dans « Vidéos »."""
+    p = os.path.normcase(str(Path(p).resolve()))
+    for r in library_dirs() + [ASSET_DIR, DATA_DIR]:
+        r = os.path.normcase(str(Path(r).resolve()))
+        try:
+            if os.path.commonpath([p, r]) == r:
+                return True
+        except ValueError:          # autre lecteur
+            pass
+    return False
+
+
+def local_path(p):
+    """Chemin local absolu (C:\\...) : refuse les partages réseau (\\\\serveur\\...) et les adresses (http:, ms-...:).
+    Ouvrir un partage réseau enverrait l'identifiant Windows chiffré à ce serveur."""
+    s = str(p)
+    if os.name == "nt":
+        return re.match(r"^[A-Za-z]:[\\/]", s) is not None and not s.startswith(("\\\\", "//"))
+    return s.startswith("/") and not s.startswith("//")
 
 
 def find_video(path):
@@ -387,6 +404,22 @@ class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+    def _trusted(self, post=False):
+        """Seule l'interface de Montage Studio (et le widget OBS) peut parler au serveur.
+        - Host = 127.0.0.1 / localhost : bloque le « rebinding DNS » (un site qui se fait passer pour 127.0.0.1).
+        - Origin, s'il est présent, = ce serveur : bloque les requêtes envoyées par un autre site ouvert dans le navigateur.
+        - POST en JSON seulement : un autre site ne peut pas en envoyer sans autorisation préalable du serveur."""
+        port = self.server.server_address[1]
+        hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+        if (self.headers.get("Host") or "").lower() not in hosts:
+            return False
+        origin = self.headers.get("Origin")
+        if origin is not None and origin.lower() not in {"http://" + h for h in hosts}:
+            return False
+        if post and not (self.headers.get("Content-Type") or "").lower().startswith("application/json"):
+            return False
+        return True
+
     def _json(self, obj, code=200):
         b = json.dumps(obj, ensure_ascii=False).encode()
         self.send_response(code)
@@ -442,6 +475,8 @@ class H(BaseHTTPRequestHandler):
         return json.loads(self.rfile.read(n) or b"{}")
 
     def do_GET(self):
+        if not self._trusted():
+            return self._json({"error": "requête refusée"}, 403)
         u = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         try:
@@ -517,6 +552,8 @@ class H(BaseHTTPRequestHandler):
             return self._json({"error": f"{type(e).__name__}: {e}"}, 500)
 
     def do_POST(self):
+        if not self._trusted(post=True):
+            return self._json({"error": "requête refusée"}, 403)
         u = urlparse(self.path)
         try:
             d = self._body()
@@ -652,6 +689,8 @@ class H(BaseHTTPRequestHandler):
                 base = library_dirs()[0]
                 target = Path(d.get("path") or (base / "Miniatures" if d.get("folder") == "thumbs" else
                                                 DATA_DIR / "musiques" if d.get("folder") == "music" else base))
+                if not local_path(target):
+                    return self._json({"error": "chemin refusé (seuls les dossiers de ce PC s'ouvrent)"}, 400)
                 target.mkdir(exist_ok=True) if not target.suffix and not target.exists() else None
                 if os.name == "nt":
                     subprocess.Popen(["explorer", "/select,", str(target)] if target.is_file()

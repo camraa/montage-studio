@@ -4,10 +4,13 @@
   python publish.py 1.0.1 "Correction du scan Battle Royale"
   python publish.py 1.0.1 --notes-file notes.txt [--min-base 1.0.0] [--no-upload]
   python publish.py --version-build      écrit _version.py pour BUILD_EXE (= dernière version publiée)
+  python publish.py --nouvelle-cle       crée la clé de signature des mises à jour (une seule fois)
 
 1. écrit la version dans _version.py (pas dans git : rien à committer après une publication)
 2. compile le code (.pyc) + interface/polices/musiques -> update-<version>.zip (quelques Mo)
-3. crée latest.json (empreinte SHA-256) et envoie les deux fichiers dans une release GitHub (outil gh)
+3. crée latest.json (empreinte SHA-256), le signe avec ta clé privée si les mises à jour signées sont
+   activées (update_key.py rempli), et envoie les deux fichiers dans une release GitHub (outil gh)
+Avant tout : les tests (dossier tests) doivent passer, sinon rien n'est publié.
 
   python publish.py --installateur
      met dist/MontageStudio_Setup.exe (+ .bin) en ligne dans la release fixe "installateur"
@@ -16,6 +19,7 @@
 import argparse
 import hashlib
 import json
+import os
 import py_compile
 import re
 import shutil
@@ -27,7 +31,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from updater import APP_MODULES, BASE_VERSION, normalize_repo  # noqa: E402
+from updater import APP_MODULES, BASE_VERSION, normalize_repo, public_key  # noqa: E402
+import signature  # noqa: E402
 
 ASSETS = ["studio", "polices", "musiques", "intro.mp3", "outro.mp3", "icone.ico", "icone.png"]
 
@@ -107,6 +112,60 @@ def build_package(version, out_dir):
     return pkg
 
 
+# ------------------------------------------------------------------ signature des mises à jour
+def key_file():
+    """Clé PRIVÉE : sur ton PC uniquement (jamais dans le dépôt ni sur GitHub). Garde-en une copie (clé USB...)."""
+    if os.environ.get("MONTAGE_CLE_PRIVEE"):
+        return Path(os.environ["MONTAGE_CLE_PRIVEE"])
+    return Path(os.environ.get("APPDATA") or Path.home()) / "MontageStudio-publication" / "cle_privee_maj.txt"
+
+
+def new_key():
+    f = key_file()
+    if f.exists():
+        sys.exit(f"[ERREUR] une clé existe déjà : {f}\n"
+                 "  Ne la remplace pas : les apps installées n'accepteraient plus tes mises à jour.")
+    seed = signature.new_seed()
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(seed.hex() + "\n", encoding="utf-8")
+    pub = signature.public_key(seed).hex()
+    kp = HERE / "update_key.py"
+    s = re.sub(r'^PUBLIC_KEY = ".*"$', f'PUBLIC_KEY = "{pub}"', kp.read_text(encoding="utf-8"), flags=re.M)
+    kp.write_text(s, encoding="utf-8")
+    print(f"[OK] clé privée créée : {f}\n"
+          "     -> fais-en une copie de secours (clé USB, gestionnaire de mots de passe). Sans elle, plus de mise à jour.\n"
+          f"[OK] clé publique écrite dans update_key.py : {pub}\n"
+          "Ensuite :\n"
+          "  1. envoie update_key.py sur GitHub (commit)\n"
+          "  2. BUILD_EXE.bat puis PUBLIER_INSTALLATEUR.bat : les apps installées avec ce nouvel installateur\n"
+          "     refuseront toute mise à jour qui n'est pas signée par toi\n"
+          "  3. publie ensuite les mises à jour avec PUBLIER_MAJ.bat (GitHub ne publie plus tout seul :\n"
+          "     il n'a pas ta clé, et c'est justement le but)")
+
+
+def load_seed():
+    """Clé privée si les mises à jour signées sont activées ; None sinon. Arrête tout si elle manque."""
+    pub = public_key()
+    if not pub:
+        return None
+    f = key_file()
+    if not f.exists():
+        sys.exit(f"[ERREUR] mises à jour signées activées (update_key.py) mais clé privée introuvable : {f}\n"
+                 "  Remets ta copie de secours à cet endroit (ou indique-la avec MONTAGE_CLE_PRIVEE).")
+    seed = bytes.fromhex(f.read_text(encoding="utf-8").strip())
+    if signature.public_key(seed).hex() != pub:
+        sys.exit("[ERREUR] la clé privée ne correspond pas à la clé publique de update_key.py")
+    return seed
+
+
+def run_checks():
+    """Les tests doivent passer avant toute publication."""
+    r = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", str(HERE / "tests"), "-t", str(HERE)],
+                       cwd=str(HERE))
+    if r.returncode:
+        sys.exit("[ERREUR] des tests échouent : mise à jour NON publiée")
+
+
 def gh(*args, check=True):
     exe = shutil.which("gh")
     if not exe:
@@ -158,6 +217,8 @@ def publish_installer():
 def main():
     if "--installateur" in sys.argv:
         return publish_installer()
+    if "--nouvelle-cle" in sys.argv:
+        return new_key()
     if "--version-build" in sys.argv:          # BUILD_EXE : l'exe prend la dernière version publiée
         v = max([x for x in (local_version(), published_version(repo_name())) if x], key=_vt)
         set_version(v)
@@ -169,6 +230,13 @@ def main():
     ap.add_argument("--min-base", default=BASE_VERSION)
     ap.add_argument("--no-upload", action="store_true")
     a = ap.parse_args()
+    if public_key() and os.environ.get("GITHUB_ACTIONS"):
+        print("[INFO] mises à jour signées : GitHub n'a pas ta clé privée, publie avec PUBLIER_MAJ.bat sur ton PC")
+        return
+    seed = load_seed()
+    if not seed:
+        print("[ATTENTION] mise à jour NON signée (crée une clé : PUBLIER_MAJ.bat --nouvelle-cle)")
+    run_checks()
     repo = repo_name()
     v = next_version(repo) if a.version in ("auto", "") else a.version.lstrip("v")
     if not re.fullmatch(r"\d+\.\d+\.\d+", v):
@@ -185,6 +253,8 @@ def main():
     sha = hashlib.sha256(blob).hexdigest()
     manifest = {"version": v, "url": f"https://github.com/{repo}/releases/download/v{v}/{pkg.name}",
                 "sha256": sha, "min_base": a.min_base, "notes": notes, "size": len(blob)}
+    if seed:
+        manifest = signature.sign_manifest(manifest, seed)
     (out / "latest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"[OK] paquet {pkg.name} ({len(blob) / 1e6:.1f} Mo) + latest.json -> {out}")
 
