@@ -20,6 +20,21 @@ aucun jeton à régler). Les apps la récupèrent au lancement et toutes les 20 
 Pour envoyer du code sans publier : mettre le mot-clé no-maj entre crochets dans le message du commit.
 Lien de téléchargement pour les clients : https://github.com/camraa/montage-studio/releases/tag/installateur
 
+## Mises à jour signées (recommandé)
+Sans signature, quelqu'un qui prendrait le contrôle de ton compte GitHub pourrait envoyer son propre code
+dans l'app de tous tes clients. Avec la signature, l'app n'installe que les mises à jour signées par **ta clé
+privée**, qui reste sur ton PC.
+
+1. Une seule fois : `PUBLIER_MAJ.bat --nouvelle-cle`. La clé privée est créée dans
+   `%APPDATA%\MontageStudio-publication\cle_privee_maj.txt` : **fais-en une copie de secours** (clé USB,
+   gestionnaire de mots de passe). Sans elle, plus aucune mise à jour possible pour les apps installées.
+2. Envoie `update_key.py` sur GitHub (il contient la clé publique, rien de secret).
+3. `BUILD_EXE.bat` puis `PUBLIER_INSTALLATEUR.bat` : les apps installées avec ce nouvel installateur
+   refusent toute mise à jour non signée. Les anciennes installations continuent comme avant jusqu'à leur réinstallation.
+4. Ensuite, publie avec `PUBLIER_MAJ.bat` (GitHub ne publie plus tout seul : il n'a pas ta clé, c'est le but).
+
+Dans tous les cas, les tests (`tests/`) doivent passer avant une publication, sur GitHub comme sur ton PC.
+
 ## Sur un nouveau PC
 GitHub Desktop → Clone → `camraa/montage-studio`, puis **STUDIO.bat** (installe ce qu'il faut au 1er lancement).
 **BUILD_EXE.bat** seulement si tu veux l'exe sur ce PC.

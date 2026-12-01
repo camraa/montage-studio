@@ -1,6 +1,9 @@
 # Publie automatiquement une mise à jour de Montage Studio à chaque envoi sur main.
 # Les apps installées (toi + tes clients) la récupèrent toutes seules depuis les Releases de ce dépôt (public).
 # Pour envoyer du code SANS publier : mets [no-maj] dans le message du commit.
+# Les tests (dossier tests) passent d'abord : s'ils échouent, rien n'est publié.
+# Mises à jour signées (update_key.py rempli) : GitHub n'a pas la clé privée, donc il ne publie plus ;
+# la publication se fait avec PUBLIER_MAJ.bat sur ton PC (voir README).
 # Aucun jeton à régler : le jeton intégré de GitHub Actions suffit (même dépôt).
 name: Publier la mise à jour
 
@@ -33,6 +36,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"          # même Python que l'exe : les .pyc doivent correspondre
+      - name: Tests (rien n'est publié s'ils échouent)
+        run: python -m unittest discover -s tests -t . -v
       - name: Publier
         env:
           GH_TOKEN: ${{ github.token }}

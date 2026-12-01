@@ -27,7 +27,7 @@ if errorlevel 1 (
 )
 
 rem version suivante automatique, notes = dernier changement recupere avec Pull origin
-"%VPY%" publish.py
+"%VPY%" publish.py %*
 if errorlevel 1 ( echo [ERREUR] publication & pause & exit /b )
 echo.
 echo Ton app installee et celles de tes clients la proposent au prochain lancement ^(bouton Redemarrer^).
