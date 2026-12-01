@@ -21,7 +21,8 @@ UninstallDisplayIcon={app}\{#AppExe}
 Compression=lzma2/normal
 SolidCompression=no
 DiskSpanning=yes
-DiskSliceSize=max
+; GitHub refuse les fichiers de plus de 2 Go : parties de 1,9 Go au plus
+DiskSliceSize=1900000000
 WizardStyle=modern
 LicenseFile=CONDITIONS.txt
 ArchitecturesAllowed=x64compatible
