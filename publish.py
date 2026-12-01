@@ -3,7 +3,7 @@
   python publish.py                      version suivante automatique, notes = dernier commit
   python publish.py 1.0.1 "Correction du scan Battle Royale"
   python publish.py 1.0.1 --notes-file notes.txt [--min-base 1.0.0] [--no-upload]
-  python publish.py --version-build      écrit _version.py pour BUILD_EXE (= dernière version publiée)
+  python publish.py --version-build      écrit _version.py pour l'exe (= dernière version publiée)
   python publish.py --nouvelle-cle       crée la clé de signature des mises à jour (une seule fois)
 
 1. écrit la version dans _version.py (pas dans git : rien à committer après une publication)
@@ -43,7 +43,7 @@ def repo_name():
         repo = normalize_repo(p.read_text(encoding="utf-8"))
         p.write_text(repo + "\n", encoding="utf-8")
         return repo
-    sys.exit("[ERREUR] update_repo.txt manquant (lance BUILD_EXE.bat une fois, il te le demande)")
+    sys.exit("[ERREUR] update_repo.txt manquant (fais Pull origin dans GitHub Desktop)")
 
 
 def set_version(v):
@@ -137,7 +137,7 @@ def new_key():
           f"[OK] clé publique écrite dans update_key.py : {pub}\n"
           "Ensuite :\n"
           "  1. envoie update_key.py sur GitHub (commit)\n"
-          "  2. BUILD_EXE.bat puis PUBLIER_INSTALLATEUR.bat : les apps installées avec ce nouvel installateur\n"
+          "  2. GitHub refait l'installateur (Actions > « Publier l'installateur » > Run workflow) : les apps installées avec ce nouvel installateur\n"
           "     refuseront toute mise à jour qui n'est pas signée par toi\n"
           "  3. publie ensuite les mises à jour avec PUBLIER_MAJ.bat (GitHub ne publie plus tout seul :\n"
           "     il n'a pas ta clé, et c'est justement le but)")
@@ -196,7 +196,7 @@ def publish_installer():
     repo = repo_name()
     files = sorted((HERE / "dist").glob("MontageStudio_Setup*.exe")) + sorted((HERE / "dist").glob("MontageStudio_Setup*.bin"))
     if not any(f.suffix == ".exe" for f in files):
-        sys.exit("[ERREUR] dist/MontageStudio_Setup.exe introuvable : lance d'abord BUILD_EXE.bat")
+        sys.exit("[ERREUR] dist/MontageStudio_Setup.exe introuvable (il est fabriqué par le workflow « Publier l'installateur »)")
     total = sum(f.stat().st_size for f in files)
     print(f"[INFO] {len(files)} fichier(s), {total / 1e9:.2f} Go à envoyer : ça peut prendre un moment")
     if not shutil.which("gh"):
@@ -219,7 +219,7 @@ def main():
         return publish_installer()
     if "--nouvelle-cle" in sys.argv:
         return new_key()
-    if "--version-build" in sys.argv:          # BUILD_EXE : l'exe prend la dernière version publiée
+    if "--version-build" in sys.argv:          # build : l'exe prend la dernière version publiée
         v = max([x for x in (local_version(), published_version(repo_name())) if x], key=_vt)
         set_version(v)
         return print(f"     version de l'app : {v}")

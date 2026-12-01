@@ -1,4 +1,4 @@
-﻿; Installateur Windows de Montage Studio (Inno Setup 6) - compilé par BUILD_EXE.bat
+﻿; Installateur Windows de Montage Studio (Inno Setup 6) - compilé par GitHub (workflow « Publier l'installateur »)
 #define AppName "Montage Studio"
 ; GitHub passe la version publiée avec /DAppVersion=...
 #ifndef AppVersion

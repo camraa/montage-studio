@@ -8,8 +8,8 @@ setlocal EnableDelayedExpansion
 pushd "%~dp0"
 set PYTHONUTF8=1
 set "VPY=.venv\Scripts\python.exe"
-if not exist "%VPY%" ( echo Lance d'abord BUILD_EXE.bat & pause & exit /b )
-if not exist "update_repo.txt" ( echo Lance d'abord BUILD_EXE.bat ^(il configure le depot GitHub^) & pause & exit /b )
+if not exist "%VPY%" ( echo Lance d'abord STUDIO.bat (il installe Python) & pause & exit /b )
+if not exist "update_repo.txt" ( echo update_repo.txt manquant : fais Pull origin dans GitHub Desktop & pause & exit /b )
 
 rem ---- outil GitHub (gh)
 set "PATH=%ProgramFiles%\GitHub CLI;%LOCALAPPDATA%\Microsoft\WinGet\Links;%PATH%"

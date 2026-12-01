@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 APP_NAME = "Montage Studio"
-try:                                   # écrit par BUILD_EXE / PUBLIER_MAJ (jamais à la main, pas dans git)
+try:                                   # écrit par le build GitHub / PUBLIER_MAJ (jamais à la main, pas dans git)
     from _version import VERSION as APP_VERSION
 except ImportError:
     APP_VERSION = "1.0.0"
