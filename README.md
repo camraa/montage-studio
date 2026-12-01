@@ -19,6 +19,7 @@ Le dépôt est public : chaque envoi de code publie une mise à jour dans ses **
 aucun jeton à régler). Les apps la récupèrent au lancement et toutes les 20 min.
 Pour envoyer du code sans publier : mettre le mot-clé no-maj entre crochets dans le message du commit.
 Lien de téléchargement pour les clients : https://github.com/camraa/montage-studio/releases/tag/installateur
+L'installateur est fabriqué par GitHub (workflow « Publier l'installateur », onglet Actions > Run workflow) : plus besoin de BUILD_EXE.bat + PUBLIER_INSTALLATEUR.bat sur ton PC.
 
 ## Mises à jour signées (recommandé)
 Sans signature, quelqu'un qui prendrait le contrôle de ton compte GitHub pourrait envoyer son propre code

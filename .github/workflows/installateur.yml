@@ -1,0 +1,105 @@
+# Fabrique l'installateur Windows de Montage Studio (MontageStudio_Setup.exe) sur GitHub
+# et le met en ligne dans la release fixe « installateur » :
+#   https://github.com/camraa/montage-studio/releases/tag/installateur
+# Fait la même chose que BUILD_EXE.bat puis PUBLIER_INSTALLATEUR.bat, sans rien sur ton PC.
+# Se lance tout seul quand le build change (spec, installateur, ce fichier), ou à la main :
+# onglet Actions > « Publier l'installateur » > Run workflow.
+# Les apps déjà installées n'en ont pas besoin : elles se mettent à jour toutes seules.
+name: Publier l'installateur
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "MontageStudio.spec"
+      - "installer.iss"
+      - ".github/workflows/installateur.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: installateur
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  installateur:
+    runs-on: windows-latest
+    timeout-minutes: 180
+    env:
+      PYTHONUTF8: "1"
+      PIP_NO_CACHE_DIR: "1"
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+      GH_TOKEN: ${{ github.token }}
+    defaults:
+      run:
+        # une commande qui échoue arrête l'étape
+        shell: pwsh -Command "$PSNativeCommandUseErrorActionPreference = $true; $ErrorActionPreference = 'Stop'; . '{0}'"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"          # même Python que les mises à jour (.pyc)
+
+      - name: Environnement Python (PyTorch CUDA, EasyOCR, Whisper...)
+        run: |
+          python -m venv .venv
+          $py = ".venv\Scripts\python.exe"
+          & $py -m pip install --upgrade pip
+          & $py -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+          & $py -m pip install easyocr pillow numpy faster-whisper onnxruntime pywebview pyinstaller
+          & $py -m pip uninstall -y opencv-python-headless 2>$null
+          & $py -m pip install --force-reinstall --no-deps opencv-python
+          & $py -c "import torch, cv2, easyocr, faster_whisper, onnxruntime, webview; print('torch', torch.__version__)"
+          if ($LASTEXITCODE) { exit 1 }
+
+      - name: Tests
+        run: .venv\Scripts\python.exe -m unittest discover -s tests -t . -v
+
+      - name: Dépôt des mises à jour et version
+        run: |
+          $py = ".venv\Scripts\python.exe"
+          & $py -c "from updater import normalize_repo as n;r=n(open('update_repo.txt',encoding='utf-8').read());open('update_cfg.py','w',encoding='utf-8').write(f'REPO = \"{r}\"\n');print('depot :',r)"
+          & $py publish.py --version-build
+          $v = (Select-String -Path _version.py -Pattern '\d+\.\d+\.\d+').Matches[0].Value
+          "APP_VERSION=$v" >> $env:GITHUB_ENV
+
+      - name: Modèles (OCR, transcription, détourage)
+        run: |
+          $py = ".venv\Scripts\python.exe"
+          & $py -c "import easyocr;easyocr.Reader(['en','fr'],gpu=False,verbose=False,model_storage_directory=r'build_assets\ocr_models',user_network_directory=r'build_assets\ocr_models')"
+          & $py -c "from faster_whisper import download_model;download_model('small',output_dir=r'build_assets\whisper_models\small')"
+          & $py -c "import os,urllib.request as u;p=r'build_assets\rembg_models\isnet-general-use.onnx';os.makedirs(os.path.dirname(p),exist_ok=True);u.urlretrieve('https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx',p)"
+          if ($LASTEXITCODE) { exit 1 }
+
+      - name: FFmpeg (build Gyan, avec NVENC)
+        run: |
+          Invoke-WebRequest https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip -OutFile ff.zip
+          Expand-Archive ff.zip -DestinationPath ff
+          $root = (Get-ChildItem ff -Directory)[0].FullName
+          New-Item -ItemType Directory -Force build_assets\ffmpeg | Out-Null
+          Copy-Item "$root\bin\ffmpeg.exe", "$root\bin\ffprobe.exe" build_assets\ffmpeg\
+          Copy-Item "$root\LICENSE" build_assets\ffmpeg\LICENSE_FFMPEG.txt -ErrorAction SilentlyContinue
+          if (-not (& build_assets\ffmpeg\ffmpeg.exe -hide_banner -encoders | Select-String h264_nvenc)) { throw "FFmpeg sans h264_nvenc" }
+
+      - name: Application (PyInstaller)
+        run: |
+          .venv\Scripts\python.exe -m PyInstaller --noconfirm MontageStudio.spec
+          if ($LASTEXITCODE) { exit 1 }
+          Copy-Item CONDITIONS.txt dist\MontageStudio\
+          if (-not (Test-Path dist\MontageStudio\MontageStudio.exe)) { exit 1 }
+
+      - name: Installateur (Inno Setup)
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc /Q "/DAppVersion=$env:APP_VERSION" installer.iss
+          if ($LASTEXITCODE) { exit 1 }
+          Get-ChildItem dist\MontageStudio_Setup* | ForEach-Object { "{0}  {1:N0} Mo" -f $_.Name, ($_.Length / 1MB) }
+
+      - name: Mise en ligne (release « installateur »)
+        run: |
+          .venv\Scripts\python.exe publish.py --installateur
+          if ($LASTEXITCODE) { exit 1 }

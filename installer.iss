@@ -1,6 +1,9 @@
 ﻿; Installateur Windows de Montage Studio (Inno Setup 6) - compilé par BUILD_EXE.bat
 #define AppName "Montage Studio"
-#define AppVersion "1.0.0"
+; GitHub passe la version publiée avec /DAppVersion=...
+#ifndef AppVersion
+  #define AppVersion "1.0.0"
+#endif
 #define AppExe "MontageStudio.exe"
 
 [Setup]
