@@ -11,7 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from common import ffprobe_info, make_cfg, need, work_dir
+from common import detect_encoder, ffprobe_info, make_cfg, need, work_dir
 
 
 FORCE_RESCAN = False
@@ -65,9 +65,15 @@ def do_proxy(cfg):
     src = cfg["video"]
     dst = work_dir(cfg) / "proxy.mp4"
     dur = ffprobe_info(src)["duration"]
+    # NVIDIA : décodage + encodage sur la carte ; sinon AMD / Intel / processeur (PC sans carte NVIDIA)
+    kind = detect_encoder()
+    hw = ["-hwaccel", "cuda"] if kind == "nvenc" else []
+    enc = {"nvenc": ["-c:v", "h264_nvenc", "-preset", "p1"],
+           "amf": ["-c:v", "h264_amf", "-quality", "speed"],
+           "qsv": ["-c:v", "h264_qsv", "-preset", "veryfast", "-pix_fmt", "nv12"]}.get(kind, ["-c:v", "libx264", "-preset", "ultrafast"])
     cmd = [need("ffmpeg"), "-hide_banner", "-loglevel", "error", "-y", "-progress", "pipe:1", "-nostats",
-           "-hwaccel", "cuda", "-i", str(src), "-vf", "scale=-2:720,fps=30", "-c:v", "h264_nvenc",
-           "-preset", "p1", "-b:v", "3M", "-g", "30", "-c:a", "aac", "-b:a", "96k", "-ac", "2",
+           *hw, "-i", str(src), "-vf", "scale=-2:720,fps=30", *enc,
+           "-b:v", "3M", "-g", "30", "-c:a", "aac", "-b:a", "96k", "-ac", "2",
            "-movflags", "+faststart", str(dst.with_suffix(".tmp.mp4"))]
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, text=True)
     for line in p.stdout:

@@ -176,12 +176,30 @@ def gh(*args, check=True):
 INSTALL_TAG = "installateur"
 INSTALL_NOTES = """## Installer Montage Studio
 
-1. Télécharge **tous** les fichiers ci-dessous (`MontageStudio_Setup.exe` et les `.bin`) dans le **même dossier**.
+**Sans carte NVIDIA** (ou pour aller au plus simple) : télécharge `MontageStudio_Setup_SansNVIDIA.exe` et lance-le. Un seul fichier.
+
+**Avec une carte NVIDIA** (analyse et rendu bien plus rapides) :
+1. Télécharge `MontageStudio_Setup.exe` **et** les fichiers `MontageStudio_Setup-1.bin`, `-2.bin`... dans le **même dossier**
+   (GitHub limite chaque fichier à 2 Go, l'installateur NVIDIA est donc découpé).
 2. Lance `MontageStudio_Setup.exe`.
 
-Windows 10/11 64 bits. Carte NVIDIA conseillée (l'analyse marche sans, mais plus lentement).
-Les mises à jour arrivent ensuite toutes seules dans l'app.
+Windows 10/11 64 bits. Les mises à jour arrivent ensuite toutes seules dans l'app.
 """
+CPU_PREFIX = "MontageStudio_Setup_SansNVIDIA"
+
+
+def installer_files(edition):
+    """Fichiers de l'installateur d'une édition dans dist/ : « nvidia » (exe + .bin) ou « cpu » (un seul exe)."""
+    dist = HERE / "dist"
+    if edition == "cpu":
+        return sorted(dist.glob(CPU_PREFIX + "*.exe")) + sorted(dist.glob(CPU_PREFIX + "*.bin"))
+    return [f for f in sorted(dist.glob("MontageStudio_Setup*.exe")) + sorted(dist.glob("MontageStudio_Setup*.bin"))
+            if not f.name.startswith(CPU_PREFIX)]
+
+
+def same_edition(name, edition):
+    cpu = name.startswith(CPU_PREFIX)
+    return cpu if edition == "cpu" else (name.startswith("MontageStudio_Setup") and not cpu)
 
 
 def ensure_repo(repo):
@@ -193,18 +211,30 @@ def ensure_repo(repo):
 
 
 def publish_installer():
+    """Met l'installateur d'une édition (--edition=nvidia, par défaut, ou --edition=cpu) dans la release fixe
+    « installateur ». Les fichiers de l'autre édition restent en place."""
     repo = repo_name()
-    files = sorted((HERE / "dist").glob("MontageStudio_Setup*.exe")) + sorted((HERE / "dist").glob("MontageStudio_Setup*.bin"))
+    edition = next((x.split("=", 1)[1] for x in sys.argv if x.startswith("--edition=")), "nvidia")
+    files = installer_files(edition)
     if not any(f.suffix == ".exe" for f in files):
-        sys.exit("[ERREUR] dist/MontageStudio_Setup.exe introuvable (il est fabriqué par le workflow « Publier l'installateur »)")
+        sys.exit("[ERREUR] installateur introuvable dans dist/ (il est fabriqué par le workflow « Publier l'installateur »)")
     total = sum(f.stat().st_size for f in files)
-    print(f"[INFO] {len(files)} fichier(s), {total / 1e9:.2f} Go à envoyer : ça peut prendre un moment")
+    print(f"[INFO] édition {edition} : {len(files)} fichier(s), {total / 1e9:.2f} Go à envoyer : ça peut prendre un moment")
     if not shutil.which("gh"):
         sys.exit(f"[ERREUR] outil GitHub (gh) absent. Envoi manuel : https://github.com/{repo}/releases/new?tag={INSTALL_TAG}")
     ensure_repo(repo)
-    gh("release", "delete", INSTALL_TAG, "--repo", repo, "--yes", "--cleanup-tag", check=False)
-    gh("release", "create", INSTALL_TAG, *map(str, files), "--repo", repo, "--latest=false",
-       "--title", "Télécharger Montage Studio", "--notes", INSTALL_NOTES)
+    r = subprocess.run([shutil.which("gh"), "release", "view", INSTALL_TAG, "--repo", repo, "--json", "assets"],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        gh("release", "create", INSTALL_TAG, *map(str, files), "--repo", repo, "--latest=false",
+           "--title", "Télécharger Montage Studio", "--notes", INSTALL_NOTES)
+    else:
+        keep = {f.name for f in files}
+        for a in json.loads(r.stdout or "{}").get("assets", []):        # anciennes parties de cette édition
+            if same_edition(a["name"], edition) and a["name"] not in keep:
+                gh("release", "delete-asset", INSTALL_TAG, a["name"], "--repo", repo, "--yes", check=False)
+        gh("release", "upload", INSTALL_TAG, *map(str, files), "--repo", repo, "--clobber")
+        gh("release", "edit", INSTALL_TAG, "--repo", repo, "--notes", INSTALL_NOTES)
     link = f"https://github.com/{repo}/releases/tag/{INSTALL_TAG}"
     print(f"[OK] installateur en ligne. Lien à donner à tes clients :\n     {link}")
     try:
