@@ -15,14 +15,23 @@ DefaultDirName={localappdata}\Programs\{#AppName}
 DefaultGroupName={#AppName}
 PrivilegesRequired=lowest
 OutputDir=dist
+#ifdef Cpu
+; édition sans NVIDIA : PyTorch pour processeur, assez petite pour un seul fichier
+OutputBaseFilename=MontageStudio_Setup_SansNVIDIA
+#else
 OutputBaseFilename=MontageStudio_Setup
+#endif
 SetupIconFile=icone.ico
 UninstallDisplayIcon={app}\{#AppExe}
 Compression=lzma2/normal
 SolidCompression=no
+#ifdef Cpu
+DiskSpanning=no
+#else
 DiskSpanning=yes
 ; GitHub refuse les fichiers de plus de 2 Go : parties de 1,9 Go au plus
 DiskSliceSize=1900000000
+#endif
 WizardStyle=modern
 LicenseFile=CONDITIONS.txt
 ArchitecturesAllowed=x64compatible

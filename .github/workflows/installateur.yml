@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: installateur
+  group: installateur-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -25,6 +25,14 @@ permissions:
 
 jobs:
   installateur:
+    # deux éditions en parallèle, dans la même release :
+    #   nvidia : PyTorch CUDA (rapide), découpé en parties de 1,9 Go (limite de GitHub)
+    #   cpu    : PyTorch pour processeur, un seul fichier MontageStudio_Setup_SansNVIDIA.exe
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [nvidia, cpu]
+    name: installateur (${{ matrix.edition }})
     runs-on: windows-latest
     timeout-minutes: 180
     env:
@@ -48,7 +56,8 @@ jobs:
           python -m venv .venv
           $py = ".venv\Scripts\python.exe"
           & $py -m pip install --upgrade pip
-          & $py -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+          $index = if ("${{ matrix.edition }}" -eq "cpu") { "https://download.pytorch.org/whl/cpu" } else { "https://download.pytorch.org/whl/cu128" }
+          & $py -m pip install torch torchvision --index-url $index
           & $py -m pip install easyocr pillow numpy faster-whisper onnxruntime pywebview pyinstaller
           & $py -m pip uninstall -y opencv-python-headless 2>$null
           & $py -m pip install --force-reinstall --no-deps opencv-python
@@ -95,11 +104,13 @@ jobs:
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
-          & $iscc /Q "/DAppVersion=$env:APP_VERSION" installer.iss
+          $defs = @("/DAppVersion=$env:APP_VERSION")
+          if ("${{ matrix.edition }}" -eq "cpu") { $defs += "/DCpu" }
+          & $iscc /Q @defs installer.iss
           if ($LASTEXITCODE) { exit 1 }
           Get-ChildItem dist\MontageStudio_Setup* | ForEach-Object { "{0}  {1:N0} Mo" -f $_.Name, ($_.Length / 1MB) }
 
       - name: Mise en ligne (release « installateur »)
         run: |
-          .venv\Scripts\python.exe publish.py --installateur
+          .venv\Scripts\python.exe publish.py --installateur --edition=${{ matrix.edition }}
           if ($LASTEXITCODE) { exit 1 }

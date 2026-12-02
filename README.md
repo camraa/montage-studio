@@ -3,7 +3,7 @@
 Montage automatique des recs Fortnite : Cup, Ranked Reload, Ranked Battle Royale,
 Arène Box Fight (rang + manches) et Créatif 1v1 (score lu en haut de l'écran).
 
-**Télécharger l'app : [MontageStudio_Setup.exe](https://github.com/camraa/montage-studio/releases/tag/installateur)** (Windows 10/11 64 bits)
+**Télécharger l'app : [page de téléchargement](https://github.com/camraa/montage-studio/releases/tag/installateur)** (Windows 10/11 64 bits) : `MontageStudio_Setup_SansNVIDIA.exe` (un seul fichier, marche sur tous les PC) ou l'édition NVIDIA, plus rapide (`MontageStudio_Setup.exe` + ses fichiers `.bin` dans le même dossier).
 
 ## Les fichiers à double-cliquer
 | Fichier | Quand | Durée |
